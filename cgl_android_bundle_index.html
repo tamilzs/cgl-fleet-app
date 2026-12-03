@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#FFCD11" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>CGL Fleet &amp; AMC Tracker</title>
+<link rel="manifest" href="manifest.json" />
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+<style>
+  :root {
+    --bg: #0B0C0E;
+    --card: #15171C;
+    --card-2: #1D2027;
+    --border: #2A2E38;
+    --cat: #FFCD11;
+    --cat-dark: #D9AC00;
+    --text: #F4F5F7;
+    --muted: #9AA1B2;
+    --green: #22C55E;
+    --amber: #F59E0B;
+    --red: #EF4444;
+    --blue: #3B82F6;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: 84px;
+  }
+  /* Header */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: #111317;
+    border-bottom: 2px solid var(--cat);
+    padding: 10px 14px;
+  }
+  .topbar-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cat-badge {
+    background: var(--cat);
+    color: #0B0C0E;
+    font-weight: 900;
+    font-size: 13px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+  .brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sync-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(34,197,94,0.14);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,0.35);
+  }
+  .sync-pill.offline {
+    background: rgba(245,158,11,0.14);
+    color: var(--amber);
+    border-color: rgba(245,158,11,0.35);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  /* Controls Bar */
+  .user-bar {
+    display: flex;
+    gap: 8px;
+    margin-top: 9px;
+  }
+  select, input, textarea {
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    outline: none;
+  }
+  select:focus, input:focus, textarea:focus {
+    border-color: var(--cat);
+  }
+  .user-select {
+    flex: 1;
+    font-weight: 700;
+  }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+  .btn-cat {
+    background: var(--cat);
+    color: #0B0C0E;
+  }
+  .btn-cat:active { background: var(--cat-dark); }
+  .btn-dark {
+    background: var(--card-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-green {
+    background: rgba(34,197,94,0.18);
+    color: var(--green);
+    border: 1px solid rgba(34,197,94,0.4);
+  }
+  .btn-blue {
+    background: rgba(59,130,246,0.18);
+    color: #60A5FA;
+    border: 1px solid rgba(59,130,246,0.4);
+  }
+  .container {
+    padding: 12px 14px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  /* KPI Grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 6px;
+    text-align: center;
+  }
+  .kpi-val {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--cat);
+  }
+  .kpi-val.green { color: var(--green); }
+  .kpi-val.amber { color: var(--amber); }
+  .kpi-val.red { color: var(--red); }
+  .kpi-lbl {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+  /* Search & Filter Chips */
+  .search-box {
+    width: 100%;
+    margin-bottom: 9px;
+    padding: 10px 12px;
+    font-size: 14px;
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 10px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    white-space: nowrap;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--cat);
+    color: #0B0C0E;
+    border-color: var(--cat);
+  }
+  /* Engine Card */
+  .eng-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--cat);
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    cursor: pointer;
+  }
+  .eng-card.expired { border-left-color: var(--red); }
+  .eng-card.expiring { border-left-color: var(--amber); }
+  .eng-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .cust-name {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .eng-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .eng-meta strong { color: var(--cat); }
+  .badge {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: 5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .b-active { background: rgba(34,197,94,0.16); color: var(--green); }
+  .b-expiring { background: rgba(245,158,11,0.16); color: var(--amber); }
+  .b-expired { background: rgba(239,68,68,0.16); color: var(--red); }
+  .b-notstarted { background: rgba(59,130,246,0.16); color: #60A5FA; }
+  .eng-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .tag {
+    background: var(--card-2);
+    padding: 3px 7px;
+    border-radius: 5px;
+    color: var(--muted);
+  }
+  .tag b { color: var(--text); }
+  .tag.ok b { color: var(--green); }
+  .tag.warn b { color: var(--amber); }
+  /* Detail View */
+  .detail-header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 13px;
+    margin-bottom: 10px;
+  }
+  .quick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+  .tab-btn {
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 4px;
+    font-size: 11px;
+    font-weight: 800;
+    text-align: center;
+    cursor: pointer;
+  }
+  .tab-btn.active {
+    background: var(--cat);
+    color: #0B0C0E;
+    border-color: var(--cat);
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .kv-row:last-child { border-bottom: none; }
+  .kv-k { color: var(--muted); }
+  .kv-v { font-weight: 700; text-align: right; }
+  /* Edit Form */
+  .form-group { margin-bottom: 10px; }
+  .form-group label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cat);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  .form-group input, .form-group select, .form-group textarea {
+    width: 100%;
+  }
+  .form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #111317;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    padding: 6px 4px;
+    z-index: 40;
+  }
+  .nav-item {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+  }
+  .nav-item.active { color: var(--cat); }
+  .nav-icon { font-size: 16px; }
+  .toast {
+    position: fixed;
+    bottom: 74px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--cat);
+    color: #0B0C0E;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    z-index: 100;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    display: none;
+  }
+  .log-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <span class="cat-badge">CAT</span>
+      <div>
+        <div class="brand-title">CGL ZONE FLEET</div>
+        <div class="brand-sub">Chengalpattu Service Ops</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="syncStatus" class="sync-pill"><span class="dot"></span><span id="syncText">Connecting...</span></span>
+      <button class="btn btn-cat" onclick="exportExcel('all')">⬇ .XLSX</button>
+    </div>
+  </div>
+  <div class="user-bar">
+    <select id="userSelect" class="user-select" onchange="onUserChange()">
+      <option value="ALL">Zone Admin (All 118 Engines)</option>
+      <option value="8154">8154 • Tamil Selvan J</option>
+      <option value="9022">9022 • Rokesh</option>
+      <option value="4649">4649 • K. Damodharan</option>
+    </select>
+    <button class="btn btn-dark" onclick="openAddModal()">+ Engine</button>
+  </div>
+</div>
+
+<div class="container" id="appBody"></div>
+
+<div class="bottom-nav">
+  <button class="nav-item active" id="nav-fleet" onclick="switchView('fleet')">
+    <span class="nav-icon">🚜</span><span>Fleet</span>
+  </button>
+  <button class="nav-item" id="nav-customers" onclick="switchView('customers')">
+    <span class="nav-icon">🏭</span><span>Customers</span>
+  </button>
+  <button class="nav-item" id="nav-logs" onclick="switchView('logs')">
+    <span class="nav-icon">☁️</span><span>Sync Log</span>
+  </button>
+  <button class="nav-item" id="nav-excel" onclick="switchView('excel')">
+    <span class="nav-icon">📊</span><span>Excel</span>
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getFirestore, collection, doc, setDoc, onSnapshot, addDoc, query, orderBy, limit, getDocs
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBeuRXFAnHPx18mZmdnEV8uvqGGqqYwbVI",
+  authDomain: "cgl-fleet-tracker.firebaseapp.com",
+  projectId: "cgl-fleet-tracker",
+  storageBucket: "cgl-fleet-tracker.firebasestorage.app",
+  messagingSenderId: "716106636499",
+  appId: "1:716106636499:web:e10e8a62d686f21de00826",
+  measurementId: "G-F95M6M1MM4"
+};
+
+const SEED_PACK = {"keys":["srNo","sapCode","customer","model","empId","assetName","visitsAgreed","contractStart","contractEnd","amcStatus","daysToExpiry","lastVisitDate","visitsDone","lastDoneMonth","nextVisitDue","ta1Status","ta1LastDone","ta1NextDue","sosStatus","sosLastDone","sosNextDue","plInstalled","plDevice","plSubscription","remarks","coolantLastChanged","coolantNextDue","warrantyEnd","contactName","contactPhone","contactEmail","purchase1Yr","invoicesCount","tdsPending","outstandingAmt","shortPaymentAmt"],"rows":[["8RM00902","13503","APOLLO TYRES LTD","3512B","9022","DG SET","OM","2026-05-31","2027-03-31","ACTIVE",135,"2026-03-23",6,"2026-10","OM","Done","2026-01-22","2027-01-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM00903","13503","APOLLO TYRES LTD","3512B","9022","DG SET","OM","2026-05-31","2027-03-31","ACTIVE",135,"2026-03-23",6,"2026-10","OM","Done","2026-02-01","2027-02-01","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN02120","13503","APOLLO TYRES LTD","3516","9022","DG SET","OM","2026-05-31","2027-03-31","ACTIVE",135,"2026-03-26",6,"2026-10","OM","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["WYB01077","13426","INFOSYS LIMITED","C175","9022","DG SET","12","2026-04-01","2027-03-31","ACTIVE",135,"2026-07-09",8,"2026-11","2026-12-01","Done","2026-07-09","2027-07-09","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN02012","12428","INFOSYS LIMITED","3516","9022","DG SET","12","2026-04-01","2027-03-31","ACTIVE",135,"2026-07-09",8,"2026-11","2026-12-01","Done","2026-06-18","2027-06-18","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN01975","12428","INFOSYS LIMITED","3516","9022","DG SET","12","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-12",8,"2026-11","2026-12-01","Done","2026-06-18","2027-06-18","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN01979","12428","INFOSYS LIMITED","3516","9022","DG SET","12","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-12",8,"2026-11","2026-12-01","Done","2026-06-18","2027-06-18","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM00820","13693","BMW INDIA PRIVATE LIMITED","3512","9022","DG SET","6","2026-08-01","2027-07-31","ACTIVE",257,"2026-03-28",1,"2026-11","2027-01-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM00977","13693","BMW INDIA PRIVATE LIMITED","3512","9022","DG SET","6","2026-08-01","2027-07-31","ACTIVE",257,"2026-04-30",2,"2026-11","2027-01-01","Done","2026-07-17","2027-07-17","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM01016","13693","BMW INDIA PRIVATE LIMITED","3512","9022","DG SET","6","2026-08-01","2027-07-31","ACTIVE",257,"2026-03-28",1,"2026-11","2027-01-01","Done","2026-03-28","2027-03-28","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ04269","13693","BMW INDIA PRIVATE LIMITED","3406","9022","DG SET","6","2026-08-01","2027-07-31","ACTIVE",257,"2026-01-23",1,"2026-11","2027-01-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR01487","12672","MEDOPHARM PVT LTD","3412","9022","DG SET","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-06-12",4,"2026-10","2026-12-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ05263","13282","PERFETTI VANMELLE (I)P.LTD","3406","9022","DG SET","6","2025-06-01","2026-05-31","EXPIRED",-169,"2026-05-01",0,"2026-05","-","Done","2026-10-22","2027-10-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ06264","13282","PERFETTI VANMELLE (I)P.LTD","3406","9022","DG SET","6","2025-06-01","2026-05-31","EXPIRED",-169,"2026-04-01",1,"2026-05","-","Done","2026-10-22","2027-10-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM00929","13282","PERFETTI VANMELLE (I)P.LTD","3512","9022","DG SET","6","2025-06-01","2026-05-31","EXPIRED",-169,"2026-04-14",1,"2026-04","-","Done","2026-03-11","2027-03-11","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM01021","13282","PERFETTI VANMELLE (I)P.LTD","3512","9022","DG SET","6","2026-02-01","2027-01-31","EXPIRING SOON",76,"2026-04-14",2,"2026-10","2026-12-01","Done","2026-01-29","2027-01-29","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG02602","12396","S R M HOSTELS ( VALLIAMMAI SOCIETY)","3412","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-04-02",4,"2026-10","2026-12-01","Done","2026-08-18","2027-08-18","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD03792","12573","SRM ENGINEERING COLLEGE","3306","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-03-19",3,"2026-10","2026-12-01","Done","2026-07-10","2027-07-10","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00589","12577","SRM INSTITUTE OF SCIENCE","C-32","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-03-12",4,"2026-10","2026-12-01","Done","2026-08-15","2027-08-15","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR01010","12577","SRM INSTITUTE OF SCIENCE","3412","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-08-21",5,"2026-10","2026-12-01","Done","2026-08-21","2027-08-21","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN02034","12577","SRM INSTITUTE OF SCIENCE","3516","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-08-05",3,"2026-08","2026-10-01","Done","2026-06-22","2027-06-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["6PN01111","13512","SRM UNIVERSITY","3508","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-06-22",4,"2026-11","2027-01-01","Done","2026-06-22","2027-06-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR00966","13512","SRM UNIVERSITY","3412","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-05",4,"2026-10","2026-12-01","Done","2026-08-27","2027-08-27","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ04442","12580","VALLIAMMAI ENGINEERING","3406","9022","DG SET","6","2026-09-01","2027-08-31","ACTIVE",288,"2026-03-11",0,"","2026-09-01","Done","2026-07-24","2027-07-24","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ02650","13487","ZIP INDUSTRIES LIMITED","3406","9022","DG SET","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-04-27",4,"2026-11","2027-01-01","Done","2026-07-20","2027-07-20","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00660","12057","THIRUMALA MILK PRODUCTS PVT LTD","C32","9022","DG SET","2","2026-06-01","2027-05-31","ACTIVE",196,"2026-05-20",0,"","2026-06-01","Done","2026-02-02","2027-02-02","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00661","12057","THIRUMALA MILK PRODUCTS PVT LTD","C32","9022","DG SET","2","2026-06-01","2027-05-31","ACTIVE",196,"2026-05-20",0,"","2026-06-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["7RN02207","13503","APOLLO TYRES LTD","3516","9022","DG SET","12","2026-05-31","2027-03-31","ACTIVE",135,"2026-04-24",6,"2026-10","2026-11-01","Done","2026-06-23","2027-06-23","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7F00370","13503","APOLLO TYRES LTD","3516","9022","DG SET","12","2026-05-31","2027-03-31","ACTIVE",135,"2026-04-27",6,"2026-10","2026-11-01","Done","2026-06-27","2027-06-27","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG02444","12396","S R M HOSTELS ( VALLIAMMAI SOCIETY)","3412","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-26",4,"2026-11","2027-01-01","Done","2026-07-30","2027-07-30","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ04365","13317","S R M HOTEL PVT LTD","3406","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-06-10",3,"2026-09","2026-11-01","Done","2026-07-10","2027-07-10","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG02626","13317","S R M HOTEL PVT LTD","3412","9022","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-06-10",4,"2026-10","2026-12-01","Done","2026-08-07","2027-08-07","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR01402","4300","BRAKES INDIA PRIVATE LIMITED","3412","9022","DG SET","6","2026-06-03","2027-03-31","ACTIVE",135,"2026-06-01",3,"2026-09","2026-11-01","Done","2026-06-01","2027-06-01","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR00564","4300","BRAKES INDIA PRIVATE LIMITED","3412","9022","DG SET","6","2026-06-03","2027-03-31","ACTIVE",135,"2026-06-01",3,"2026-09","2026-11-01","Done","2026-06-01","2027-06-01","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ01955","10214","GREEN PEARL EDUCATION","3406","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-03-31",0,"2025-03","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR00959","10214","GREEN PEARL EDUCATION","3412","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-03-31",0,"2025-03","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG00323","16466","BRAKES INDIA PRIVATE LIMITED","3412","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-02-25",0,"2025-02","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG00335","16466","BRAKES INDIA PRIVATE LIMITED","3412","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-02-25",0,"2025-02","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG00951","16466","BRAKES INDIA PRIVATE LIMITED","3412","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-02-25",0,"2025-02","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["6PN00936","16466","BRAKES INDIA PRIVATE LIMITED","3508","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-02-25",0,"2025-02","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["6PN01133","16466","BRAKES INDIA PRIVATE LIMITED","3508","9022","DG SET","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-02-25",0,"2025-02","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["JZB01026","15577","ROYAL ENFEILD","C 18","4649","DG SET","12","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-25",8,"2026-11","2026-12-01","Done","2026-06-20","2027-06-20","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["GB300614","12531","ALINA PRIVATE LTD","C15","4649","DG SET","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-04-03",1,"2026-08","2026-10-01","Done","2026-08-22","2027-08-22","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD06976","12684","DANA INDIA P LTD","3306","4649","DG SET","6","2026-02-01","2026-12-31","EXPIRING SOON",45,"2026-04-10",4,"2026-10","2026-12-01","Done","2026-07-20","2027-07-20","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["FBY11235","2192","GRT JEWELLRY","FG.WILLSON","4649","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-04-20",4,"2026-10","2026-12-01","Done","2026-04-20","2027-04-20","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD06409","13431","KWIK PATCH LIMITED (UNIT-I)","3306","4649","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-05-19",4,"2026-10","2026-12-01","Done","2026-07-06","2027-07-06","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["SNW00563","12404","LIFECELL INTERNATIONAL PVT","C15","4649","DG SET","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-05-11",4,"2026-10","2026-12-01","Done","2026-07-13","2027-07-13","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["8RM00930","13724","LINCOLN ELECTRIC CO.(I)P.LTD","3512","4649","DG SET","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-03-02",5,"2026-09","2026-11-01","Done","2026-08-11","2027-08-11","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00641","12386","NSK BEARING INDIA PVT LTD.","C-32","4649","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-01-12",2,"2026-07","2026-09-01","Done","2026-07-24","2027-07-24","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00761","12386","NSK BEARING INDIA PVT LTD.","C-32","4649","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-03-04",3,"2026-10","2026-12-01","Done","2026-07-24","2027-07-24","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00942","12386","NSK BEARING INDIA PVT LTD.","C-32","4649","DG SET","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-01-07",2,"2026-07","2026-09-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["SNW00206","12679","RANE NSK STEERING SYSTEM","C15","4649","DG SET","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-03-10",3,"2026-09","2026-11-01","Done","2026-06-08","2027-06-08","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00281","13453","RANE TRW STEERING SYSTEM LTD","C-32","4649","DG SET","6","2025-07-01","2026-06-30","EXPIRED",-139,"2026-02-10",1,"2026-10","-","Done","2026-07-03","2027-07-03","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["JZB01325","12446","RIALTO ENTERPRISES PVT.LTD","C-18","4649","DG SET","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-04-16",2,"2026-11","2027-01-01","Done","2026-08-04","2027-08-04","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["JZB01352","12446","RIALTO ENTERPRISES PVT.LTD","C-18","4649","DG SET","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-04-16",2,"2026-11","2027-01-01","Done","2026-08-04","2027-08-04","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["C2M00395","101623","SEOYON E HWA AUTOMOTIVE INDIA","C18","4649","DG SET","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-05-03",4,"2026-11","-","Done","2026-07-07","2027-07-07","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["C2M01054","101623","SEOYON E HWA AUTOMOTIVE INDIA","C18","4649","DG SET","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-05-03",4,"2026-11","-","Done","2026-07-09","2027-07-09","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["C2M00396","101623","SEOYON E HWA AUTOMOTIVE INDIA","C18","4649","DG SET","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-05-03",4,"2026-11","-","Done","2026-07-08","2027-07-08","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ04343","13347","SOUNDARYA DECORATORS PVT LTD","3406","4649","DG SET","6","2025-09-01","2026-08-31","EXPIRED",-77,"2026-05-22",3,"2026-09","-","Done","2026-09-04","2027-09-04","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["BG400292","13438","THE PENTECOSTAL MISSION","C18","4649","DG SET","6","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-03",3,"2026-10","2026-12-01","Done","2026-08-12","2027-08-12","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ05612","13438","THE PENTECOSTAL MISSION","3406","4649","DG SET","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-04-29",3,"2026-10","2026-12-01","Done","2026-08-12","2027-08-12","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["C2F01228","12422","VIT UNIVERSITY","C15","4649","DG SET","6","2026-02-01","2027-01-31","EXPIRING SOON",76,"2026-03-20",4,"2026-11","2027-01-01","Done","2026-07-15","2027-07-15","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["GB300227","12422","VIT UNIVERSITY","C15","4649","DG SET","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-03-20",4,"2026-11","2027-01-01","Done","2026-07-15","2027-07-15","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["5AG02640","13602","YOUNG BRAND APPAREL P LTD","3412","4649","DG SET","6","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-03",4,"2026-10","2026-12-01","Done","2026-07-02","2027-07-02","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["6PN01112","13602","YOUNG BRAND APPAREL P LTD","3508","4649","DG SET","6","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-03",4,"2026-10","2026-12-01","Done","2026-07-02","2027-07-02","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ02159","104644","ADHIPARASAKTHI CHARITABLE MEDICAL CULTURAL TRUST","3406","4649","DG SET","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-02-25",4,"2026-10","2026-12-01","Done","2026-06-29","2027-06-29","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD07359","104644","ADHIPARASAKTHI CHARITABLE MEDICAL CULTURAL TRUST","3306","4649","DG SET","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-03-24",4,"2026-11","2027-01-01","Done","2026-07-21","2027-07-21","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["FBY13009","2210","RKR DAIRY PRODUCTS PRIVATE LIMITED","FG.WILLSON","4649","DG SET","6","2025-08-01","2026-07-31","EXPIRED",-108,"2026-03-05",1,"2026-06","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["FBY11828","2210","RKR DAIRY PRODUCTS PRIVATE LIMITED","FG.WILLSON","4649","DG SET","6","2025-08-01","2026-07-31","EXPIRED",-108,"2026-02-26",1,"2026-10","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD07000","12684","DANA INDIA P LTD","3306","4649","DG SET","6","2026-02-01","2026-12-31","EXPIRING SOON",45,"2026-03-17",2,"2026-09","2026-11-01","Done","2026-07-20","2027-07-20","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["JZB00745","13459","HUSKY INJECTION MODLING","C18","4649","DG SET","4","2026-02-01","2027-01-31","EXPIRING SOON",76,"2026-03-18",2,"2026-09","2026-12-01","Done","2026-06-30","2027-06-30","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["JZB00746","13459","HUSKY INJECTION MODLING","C18","4649","DG SET","4","2026-02-01","2027-01-31","EXPIRING SOON",76,"2026-03-18",2,"2026-09","2026-12-01","Done","2026-06-30","2027-06-30","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["9JR00596","3726","SOLARA ACTIVE PHARMA","3412","4649","DG SET","6","2024-08-01","2025-07-31","EXPIRED",-837,"2025-07-31",0,"","NO DATE","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["1RD06761","12709","ALINA PRIVATE LTD","3306","4649","DG SET","6","2025-02-01","2026-01-31","EXPIRED",-289,"2026-01-31",0,"2026-01","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["2RJ00472","13390","CONCORDE TEXTILES","3406","4649","DG SET","6","2024-10-01","2025-09-30","EXPIRED",-412,"2025-09-30",0,"2025-09","-","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0],["K7C00369","12597","BAY-FORGE LIMITED","C-32","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-04-20",2,"2026-10","2026-12-01","Done","2026-06-30","2027-06-30","Pending","","","YES","PLE641","PERFORMANCE","","","","","","","",0,0,0,0,0],["2RJ06432","13512","BESMAK COMPONENTS PVT LTD","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-12-01","2026-11-30","EXPIRING SOON",14,"2026-03-28",3,"2026-09","2026-11-01","Done","2026-07-23","2027-07-23","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["7RN02092","4071","GSH UTILITIES SERVICES","3516","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-12-01","2026-11-30","EXPIRING SOON",14,"2026-01-26",3,"2026-10","-","Done","2026-07-24","2027-07-24","Done","2026-01-26","2027-01-26","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["JZB00739","23430","INTERNATIONAL BAKERY PRODUCTS LTD","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-03-23",3,"2026-10","2026-12-01","Done","2026-08-06","2027-08-06","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["K7C00590","12949","INTERNATIONAL INSTITUTE OF","C-32","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-04-13",3,"2026-09","2026-11-01","Done","2026-06-17","2027-06-17","Done","2026-02-05","2027-02-05","YES","PLE641","PERFORMANCE","","","","","","","",0,0,0,0,0],["GB400135","12949","INTERNATIONAL INSTITUTE OF","C15","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-03-03",3,"2026-09","2026-11-01","Done","2026-06-17","2027-06-17","Done","2026-02-05","2027-02-05","YES","PLE641","PERFORMANCE","","","","","","","",0,0,0,0,0],["2RJ04450","12949","INTERNATIONAL INSTITUTE OF","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-12-01","2027-11-30","NOT STARTED",379,"2026-04-01",0,"","2026-12-01","Done","2026-07-06","2027-07-06","Done","2026-02-05","2027-02-05","YES","PL243","Connect","","","","","","","",0,0,0,0,0],["2RJ04893","12949","INTERNATIONAL INSTITUTE OF","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-12-01","2027-11-30","NOT STARTED",379,"2026-04-13",0,"","2026-12-01","Done","2026-07-06","2027-07-06","Done","2026-02-05","2027-02-05","YES","PL243","Connect","","","","","","","",0,0,0,0,0],["2RJ07147","3726","JOHNSON LIFTS PRIVATE LTD","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-09-01","2026-08-31","EXPIRED",-77,"2026-04-06",3,"2026-09","-","Done","2026-07-18","2027-07-18","Done","2026-09-10","2027-09-10","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["5AG02114","12424","NIKKI INDIA FUEL SYSTEMS PVT","3412","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-10-01","2026-09-30","EXPIRED",-47,"2026-04-03",3,"2026-10","-","Done","2026-06-20","2027-06-20","Done","2026-01-20","2027-01-20","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB01112","13445","POLYHOSE PVT LTD","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-23",3,"2026-09","2026-11-01","Done","2026-07-02","2027-07-02","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB00900","12663","POLY TOUGH TUBES LTD","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-03-24",3,"2026-10","2026-12-01","Done","2026-06-30","2027-06-30","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB00698","12649","PUNCH RATNA FASTENERS PVT LT","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-07-01","2026-06-30","EXPIRED",-139,"2026-04-28",1,"2026-04","2026-06-01","Done","2026-02-17","2027-02-17","Done","2026-01-28","2027-01-28","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB00684","12649","PUNCH RATNA FASTENERS PVT LT","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-07-01","2026-06-30","EXPIRED",-139,"2026-04-10",2,"2026-05","-","Done","2026-02-17","2027-02-17","Done","2026-01-28","2027-01-28","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB01351","12465","R STAHL PVT LTD","C-18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-03-17",4,"2026-11","-","Done","2026-07-07","2027-07-07","Done","2026-01-20","2027-01-20","YES","PLE641","Connect","","","","","","","",0,0,0,0,0],["1RD02506","13256","SPRINGFEEL POLYURETHANE","3306","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-05-01","2027-04-30","ACTIVE",165,"2026-03-19",3,"2026-10","2026-12-01","Done","2026-10-09","2027-10-09","Pending","","","YES","PL243","Connect","","","","","","","",0,0,0,0,0],["2RJ06667","24449","HIBROW HEALTH CARE","3406","8154","320KVA DG SET","6","2026-04-16","2027-02-28","ACTIVE",104,"2026-03-23",3,"2026-09","2026-11-01","Done","2026-07-13","2027-07-13","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["9JR01462","24449","HIBROW HEALTH CARE","3412","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-03-23",2,"2026-09","2026-11-01","Done","2026-07-24","2027-07-24","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["7RN02197","12669","SAMVARDHANA MOTHERSON STAMPING AND ASSEMBLIES","3516","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-08-01","2026-07-31","EXPIRED",-108,"2026-03-05",2,"2026-07","-","Pending","","","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["8RM01006","12669","SAMVARDHANA MOTHERSON STAMPING AND ASSEMBLIES","3512","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-08-01","2026-07-31","EXPIRED",-108,"2026-04-02",2,"2026-09","-","Pending","","","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["K7C00440","12729","TRACTORS & FARM EQUIPS.LTD","C32","8154","ELECTRIC POWER DIESEL ENGINE","6","2024-04-01","2025-03-31","EXPIRED",-595,"2025-03-31",0,"2025-03","-","Done","2026-10-14","2027-10-14","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["JZB01432","12409","MAK HOTELS & RESORTS (P)","C-18","8154","ELECTRIC POWER DIESEL ENGINE","4","2026-04-01","2027-03-31","ACTIVE",135,"2026-02-04",3,"2026-10","2027-01-01","Done","2026-10-12","2027-10-12","Done","2026-02-04","2027-02-04","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB01453","12409","MAK HOTELS & RESORTS (P)","C-18","8154","ELECTRIC POWER DIESEL ENGINE","4","2026-04-01","2027-03-31","ACTIVE",135,"2026-02-04",4,"2026-10","2027-01-01","Done","2026-10-12","2027-10-12","Done","2026-02-04","2027-02-04","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["8RM00934","13435","SNJ BREWERIES (P) LIMITED","3512","8154","ELECTRIC POWER DIESEL ENGINE","4","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-31",3,"2026-11","2027-02-01","Done","2026-07-03","2027-07-03","Done","2026-03-31","2027-03-31","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["7RN02076","13435","SNJ BREWERIES (P) LIMITED","3516","8154","ELECTRIC POWER DIESEL ENGINE","4","2026-03-01","2027-02-28","ACTIVE",104,"2026-03-31",2,"2026-10","2027-01-01","Done","2026-07-03","2027-07-03","Done","2026-03-31","2027-03-31","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["FBY21087","31164","JACSONS MEDITECH PRIVATE LIMITED","FG.WILLSON","8154","62.5KVA-DG SET","6","2026-12-01","2027-11-30","NOT STARTED",379,"2026-04-18",0,"","2026-12-01","Pending","","","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["2RJ06239","15463","S.V.S BLUE METALS","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2025-08-01","2026-07-31","EXPIRED",-108,"2026-04-03",1,"2026-08","-","Done","2026-08-03","2027-08-03","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["C2F01067","402560","POLYHOSE INDIA PVT LTD","C-15","8154","500KVA-DG SET","6","2025-11-01","2026-10-30","EXPIRED",-17,"2026-01-23",4,"2026-10","-","Done","2026-01-23","2027-01-23","Done","2026-01-23","2027-01-23","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["5AG02355","13420","NOBLE TECH INDUSTRIES PVT LT","3412","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-08-28",1,"2026-08","2026-10-01","Done","2026-03-30","2027-03-30","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["5AG02048","13420","NOBLE TECH INDUSTRIES PVT LT","3412","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-03-30",0,"","2026-04-01","Done","2026-03-30","2027-03-30","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["5AG02115","13420","NOBLE TECH INDUSTRIES PVT LT","3412","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-08-28",1,"2026-08","2026-10-01","Done","2026-03-30","2027-03-30","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["1RD05174","13420","NOBLE TECH INDUSTRIES PVT LT","3306","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-04-01","2027-03-31","ACTIVE",135,"2026-04-08",0,"2026-04","2026-06-01","Done","2026-03-30","2027-03-30","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["JZB01151","12661","TENNECO AUTOMOTIVE INDIA","C-18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-01-01","2026-12-31","EXPIRING SOON",45,"2026-10-08",3,"2026-10","2026-12-01","Done","2026-10-08","2027-10-08","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["JZB00869","13422","SOFTGEL HEALTHCARE PVT.LTD","C18","8154","ELECTRIC POWER DIESEL ENGINE","6","2022-05-01","2023-04-30","EXPIRED",-1296,"2026-08-10",0,"2026-08","-","Pending","","","Done","2026-02-03","2027-02-03","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["9JR01353","12593","SNJ DISTILLERS PVT.LTD","3412","8154","ELECTRIC POWER DIESEL ENGINE","4","2024-11-01","2025-10-31","EXPIRED",-381,"2026-03-11",0,"2026-03","-","Done","2026-03-11","2027-03-11","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["C2M00573","12593","SNJ DISTILLERS PVT.LTD","C18","8154","600KVA-DG SET","4","2026-06-01","2027-05-31","ACTIVE",196,"2026-08-27",2,"2026-08","2026-11-01","Done","2026-07-07","2027-07-07","Done","2026-08-27","2027-08-27","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["1RD05817","406566","LEO PRIMCOMP PVT LTD","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-09-02",3,"2026-09","2026-11-01","Done","2026-03-12","2027-03-12","Done","2026-07-27","2027-07-27","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["1RD06018","406566","LEO PRIMCOMP PVT LTD","3406","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-07-01","2027-06-30","ACTIVE",226,"2026-09-02",3,"2026-09","2026-11-01","Done","2026-03-12","2027-03-12","Done","2026-07-08","2027-07-08","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["C2M01134","2175","POLYHOSE INDIA PVT LTD","C-18","8154","600KVA-DG SET","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-10-20",3,"2026-10","2026-12-01","Done","2026-10-20","2027-10-20","Done","2026-08-30","2027-08-30","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["C2F01048","2175","POLYHOSE INDIA PVT LTD","C-15","8154","I00KVA-DG SET","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-10-20",2,"2026-10","2026-12-01","Done","2026-10-20","2027-10-20","Pending","","","NO","NOT FIXED","None","","","","","","","",0,0,0,0,0],["C2M00189","23005","POLYHOSE INDIA PVT LTD","C-18","8154","ELECTRIC POWER DIESEL ENGINE","6","2026-06-01","2027-05-31","ACTIVE",196,"2026-10-20",4,"2026-10","2026-12-01","Done","2026-10-20","2027-10-20","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["C2M01071","36720","SICAME INDIA CONNECTORS PVT LT","C-18","8154","600KVA-DG SET","OM","2026-05-01","2027-04-30","ACTIVE",166,"",0,"","","Done","2026-07-01","2027-07-01","Pending","","","YES","PL444","Connect","","","","","","","",0,0,0,0,0],["C2M01141","12531","ALINA PVT LTD","C-18","4649","DG SET","6","2026-09-01","2027-08-31","ACTIVE",288,"2026-11-11",1,"2026-11","2027-01-01","Pending","","","Pending","","","NO","NOT IN PL LIST","None","","","","","","","",0,0,0,0,0]]};
+function unpackSeed() {
+  return SEED_PACK.rows.map(r => {
+    const obj = {};
+    SEED_PACK.keys.forEach((k, idx) => { obj[k] = r[idx]; });
+    return obj;
+  });
+}
+
+let db = null;
+let cloudOnline = false;
+let engines = JSON.parse(localStorage.getItem('cgl_engines_v1') || 'null') || unpackSeed();
+let syncLogs = JSON.parse(localStorage.getItem('cgl_logs_v1') || '[]');
+let currentView = 'fleet';
+let selectedUser = localStorage.getItem('cgl_user_v1') || 'ALL';
+let searchQuery = '';
+let statusFilter = 'ALL';
+let selectedSrNo = null;
+let detailTab = 'amc';
+let isEditing = false;
+
+document.getElementById('userSelect').value = selectedUser;
+
+function setSyncBadge(online, label) {
+  cloudOnline = online;
+  const el = document.getElementById('syncStatus');
+  const tx = document.getElementById('syncText');
+  el.className = online ? 'sync-pill' : 'sync-pill offline';
+  tx.textContent = label;
+}
+
+window.showToast = function(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 2400);
+};
+
+function saveLocal() {
+  localStorage.setItem('cgl_engines_v1', JSON.stringify(engines));
+  localStorage.setItem('cgl_logs_v1', JSON.stringify(syncLogs.slice(0, 60)));
+}
+
+async function initFirebase() {
+  try {
+    const app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    const colRef = collection(db, 'engines');
+
+    // Check if Firestore already has data; if empty, auto-seed all 118 engines
+    const snapOnce = await getDocs(colRef);
+    if (snapOnce.empty) {
+      setSyncBadge(true, 'Seeding 118...');
+      const initial = unpackSeed();
+      for (const item of initial) {
+        await setDoc(doc(db, 'engines', item.srNo), item);
+      }
+      await addDoc(collection(db, 'activity_logs'), {
+        ts: new Date().toISOString(),
+        user: 'System',
+        srNo: 'ALL (118)',
+        action: 'Initial 118 CGL Zone engines uploaded to Firestore'
+      });
+    }
+
+    onSnapshot(colRef, (snapshot) => {
+      const list = [];
+      snapshot.forEach(d => list.push(d.data()));
+      if (list.length > 0) {
+        engines = list;
+        saveLocal();
+        render();
+      }
+      setSyncBadge(true, 'Live Cloud');
+    }, (err) => {
+      console.warn('Firestore listener error:', err);
+      setSyncBadge(false, 'Offline Cache');
+    });
+
+    const logQ = query(collection(db, 'activity_logs'), orderBy('ts', 'desc'), limit(40));
+    onSnapshot(logQ, (snap) => {
+      const logs = [];
+      snap.forEach(d => logs.push(d.data()));
+      syncLogs = logs;
+      saveLocal();
+      if (currentView === 'logs') render();
+    });
+  } catch (e) {
+    console.warn('Firebase init fallback:', e);
+    setSyncBadge(false, 'Local Mode');
+  }
+}
+
+async function persistEngine(eng, actionLabel) {
+  const idx = engines.findIndex(e => e.srNo === eng.srNo);
+  if (idx >= 0) engines[idx] = eng;
+  else engines.unshift(eng);
+  saveLocal();
+
+  const logEntry = {
+    ts: new Date().toISOString(),
+    user: document.getElementById('userSelect').selectedOptions[0].text,
+    srNo: eng.srNo,
+    customer: eng.customer,
+    action: actionLabel
+  };
+  syncLogs.unshift(logEntry);
+  saveLocal();
+  render();
+
+  if (db) {
+    try {
+      await setDoc(doc(db, 'engines', eng.srNo), eng);
+      await addDoc(collection(db, 'activity_logs'), logEntry);
+      showToast('Synced to Cloud ✓');
+    } catch (err) {
+      showToast('Saved locally (Check Firestore rules)');
+    }
+  } else {
+    showToast('Saved locally ✓');
+  }
+}
+
+window.onUserChange = function() {
+  selectedUser = document.getElementById('userSelect').value;
+  localStorage.setItem('cgl_user_v1', selectedUser);
+  selectedSrNo = null;
+  isEditing = false;
+  render();
+};
+
+window.switchView = function(view) {
+  currentView = view;
+  selectedSrNo = null;
+  isEditing = false;
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  const navBtn = document.getElementById('nav-' + view);
+  if (navBtn) navBtn.classList.add('active');
+  render();
+};
+
+window.setFilter = function(f) {
+  statusFilter = f;
+  render();
+};
+
+window.onSearch = function(val) {
+  searchQuery = val.toLowerCase();
+  render();
+};
+
+window.openEngine = function(srNo) {
+  selectedSrNo = srNo;
+  isEditing = false;
+  detailTab = 'amc';
+  render();
+};
+
+window.closeEngine = function() {
+  selectedSrNo = null;
+  isEditing = false;
+  render();
+};
+
+window.setDetailTab = function(t) {
+  detailTab = t;
+  render();
+};
+
+window.toggleEdit = function(flag) {
+  isEditing = flag;
+  render();
+};
+
+window.quickAction = async function(srNo, type) {
+  const eng = { ...engines.find(e => e.srNo === srNo) };
+  const today = new Date().toISOString().slice(0, 10);
+  const nextYr = (new Date().getFullYear() + 1) + today.slice(4);
+  if (type === 'visit') {
+    eng.visitsDone = (Number(eng.visitsDone) || 0) + 1;
+    eng.lastVisitDate = today;
+    eng.lastDoneMonth = today.slice(0, 7);
+    await persistEngine(eng, `Logged AMC Visit #${eng.visitsDone} (${today})`);
+  } else if (type === 'ta1') {
+    eng.ta1Status = 'Done';
+    eng.ta1LastDone = today;
+    eng.ta1NextDue = nextYr;
+    await persistEngine(eng, `Marked TA1 Done (${today})`);
+  } else if (type === 'sos') {
+    eng.sosStatus = 'Done';
+    eng.sosLastDone = today;
+    eng.sosNextDue = nextYr;
+    await persistEngine(eng, `Marked S•O•S Done (${today})`);
+  }
+};
+
+window.saveEditForm = async function(e, oldSrNo) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const updated = {
+    srNo: fd.get('srNo').trim().toUpperCase(),
+    sapCode: fd.get('sapCode').trim(),
+    customer: fd.get('customer').trim().toUpperCase(),
+    model: fd.get('model').trim().toUpperCase(),
+    empId: fd.get('empId').trim(),
+    assetName: fd.get('assetName').trim(),
+    visitsAgreed: fd.get('visitsAgreed').trim(),
+    contractStart: fd.get('contractStart'),
+    contractEnd: fd.get('contractEnd'),
+    amcStatus: fd.get('amcStatus'),
+    daysToExpiry: Number(fd.get('daysToExpiry')) || 0,
+    lastVisitDate: fd.get('lastVisitDate'),
+    visitsDone: Number(fd.get('visitsDone')) || 0,
+    lastDoneMonth: fd.get('lastDoneMonth'),
+    nextVisitDue: fd.get('nextVisitDue'),
+    ta1Status: fd.get('ta1Status'),
+    ta1LastDone: fd.get('ta1LastDone'),
+    ta1NextDue: fd.get('ta1NextDue'),
+    sosStatus: fd.get('sosStatus'),
+    sosLastDone: fd.get('sosLastDone'),
+    sosNextDue: fd.get('sosNextDue'),
+    plInstalled: fd.get('plInstalled'),
+    plDevice: fd.get('plDevice').trim(),
+    plSubscription: fd.get('plSubscription').trim(),
+    coolantLastChanged: fd.get('coolantLastChanged'),
+    coolantNextDue: fd.get('coolantNextDue'),
+    warrantyEnd: fd.get('warrantyEnd'),
+    contactName: fd.get('contactName').trim(),
+    contactPhone: fd.get('contactPhone').trim(),
+    contactEmail: fd.get('contactEmail').trim(),
+    purchase1Yr: Number(fd.get('purchase1Yr')) || 0,
+    invoicesCount: Number(fd.get('invoicesCount')) || 0,
+    tdsPending: Number(fd.get('tdsPending')) || 0,
+    outstandingAmt: Number(fd.get('outstandingAmt')) || 0,
+    shortPaymentAmt: Number(fd.get('shortPaymentAmt')) || 0,
+    remarks: fd.get('remarks').trim()
+  };
+  isEditing = false;
+  selectedSrNo = updated.srNo;
+  await persistEngine(updated, oldSrNo === '__NEW__' ? 'Added new engine record' : 'Updated A-to-Z engine details');
+};
+
+window.openAddModal = function() {
+  selectedSrNo = '__NEW__';
+  isEditing = true;
+  render();
+};
+
+function getFilteredEngines() {
+  return engines.filter(e => {
+    if (selectedUser !== 'ALL' && String(e.empId) !== String(selectedUser)) return false;
+    if (statusFilter === 'ACTIVE' && e.amcStatus !== 'ACTIVE') return false;
+    if (statusFilter === 'EXPIRING' && e.amcStatus !== 'EXPIRING SOON') return false;
+    if (statusFilter === 'EXPIRED' && e.amcStatus !== 'EXPIRED') return false;
+    if (statusFilter === 'TA1_PENDING' && e.ta1Status !== 'Pending') return false;
+    if (statusFilter === 'SOS_PENDING' && e.sosStatus !== 'Pending') return false;
+    if (statusFilter === 'PL_YES' && e.plInstalled !== 'YES') return false;
+    if (searchQuery) {
+      const hay = `${e.customer} ${e.srNo} ${e.sapCode} ${e.model} ${e.empId} ${e.plDevice}`.toLowerCase();
+      if (!hay.includes(searchQuery)) return false;
+    }
+    return true;
+  });
+}
+
+function empName(id) {
+  if (String(id) === '8154') return '8154 Tamil Selvan';
+  if (String(id) === '9022') return '9022 Rokesh';
+  if (String(id) === '4649') return '4649 Damodharan';
+  return id;
+}
+
+function statusBadgeClass(st) {
+  if (st === 'ACTIVE') return 'b-active';
+  if (st === 'EXPIRING SOON') return 'b-expiring';
+  if (st === 'NOT STARTED') return 'b-notstarted';
+  return 'b-expired';
+}
+
+function renderEditForm(eng, isNew) {
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <button class="btn btn-dark" onclick="closeEngine()">← Back</button>
+      <strong style="color:var(--cat);font-size:14px;">${isNew ? 'ADD NEW ENGINE' : 'EDIT: ' + eng.srNo}</strong>
+    </div>
+    <form class="panel" onsubmit="saveEditForm(event, '${isNew ? '__NEW__' : eng.srNo}')">
+      <div class="form-row-2">
+        <div class="form-group"><label>Engine Sr.No *</label><input name="srNo" value="${eng.srNo}" ${isNew ? '' : 'readonly'} required /></div>
+        <div class="form-group"><label>SAP Code</label><input name="sapCode" value="${eng.sapCode}" /></div>
+      </div>
+      <div class="form-group"><label>Customer Name *</label><input name="customer" value="${eng.customer}" required /></div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Engine Model</label><input name="model" value="${eng.model}" /></div>
+        <div class="form-group"><label>Assigned CSE</label>
+          <select name="empId">
+            <option value="8154" ${String(eng.empId)==='8154'?'selected':''}>8154 • Tamil Selvan J</option>
+            <option value="9022" ${String(eng.empId)==='9022'?'selected':''}>9022 • Rokesh</option>
+            <option value="4649" ${String(eng.empId)==='4649'?'selected':''}>4649 • K. Damodharan</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Asset / Rating</label><input name="assetName" value="${eng.assetName}" /></div>
+        <div class="form-group"><label>AMC Status</label>
+          <select name="amcStatus">
+            <option ${eng.amcStatus==='ACTIVE'?'selected':''}>ACTIVE</option>
+            <option ${eng.amcStatus==='EXPIRING SOON'?'selected':''}>EXPIRING SOON</option>
+            <option ${eng.amcStatus==='EXPIRED'?'selected':''}>EXPIRED</option>
+            <option ${eng.amcStatus==='NOT STARTED'?'selected':''}>NOT STARTED</option>
+            <option ${eng.amcStatus==='NO AMC'?'selected':''}>NO AMC</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Contract Start</label><input type="date" name="contractStart" value="${eng.contractStart}" /></div>
+        <div class="form-group"><label>Contract End</label><input type="date" name="contractEnd" value="${eng.contractEnd}" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Visits Agreed</label><input name="visitsAgreed" value="${eng.visitsAgreed}" /></div>
+        <div class="form-group"><label>Visits Done</label><input type="number" name="visitsDone" value="${eng.visitsDone}" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>Last Visit Date</label><input type="date" name="lastVisitDate" value="${eng.lastVisitDate}" /></div>
+        <div class="form-group"><label>Next Visit Due</label><input name="nextVisitDue" value="${eng.nextVisitDue}" /></div>
+      </div>
+      <input type="hidden" name="daysToExpiry" value="${eng.daysToExpiry}" />
+      <input type="hidden" name="lastDoneMonth" value="${eng.lastDoneMonth}" />
+
+      <div class="form-row-2">
+        <div class="form-group"><label>Coolant Last Changed</label><input type="date" name="coolantLastChanged" value="${eng.coolantLastChanged||''}" /></div>
+        <div class="form-group"><label>Coolant Next Due</label><input type="date" name="coolantNextDue" value="${eng.coolantNextDue||''}" /></div>
+      </div>
+      <div class="form-group"><label>Warranty End Date</label><input type="date" name="warrantyEnd" value="${eng.warrantyEnd||''}" /></div>
+
+      <div class="form-row-2">
+        <div class="form-group"><label>TA1 Status</label>
+          <select name="ta1Status">
+            <option ${eng.ta1Status==='Done'?'selected':''}>Done</option>
+            <option ${eng.ta1Status==='Pending'?'selected':''}>Pending</option>
+          </select>
+        </div>
+        <div class="form-group"><label>TA1 Last Done</label><input type="date" name="ta1LastDone" value="${eng.ta1LastDone}" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>TA1 Next Due</label><input type="date" name="ta1NextDue" value="${eng.ta1NextDue}" /></div>
+        <div class="form-group"><label>S•O•S Status</label>
+          <select name="sosStatus">
+            <option ${eng.sosStatus==='Done'?'selected':''}>Done</option>
+            <option ${eng.sosStatus==='Pending'?'selected':''}>Pending</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>S•O•S Last Done</label><input type="date" name="sosLastDone" value="${eng.sosLastDone}" /></div>
+        <div class="form-group"><label>S•O•S Next Due</label><input type="date" name="sosNextDue" value="${eng.sosNextDue}" /></div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group"><label>Product Link (PL)</label>
+          <select name="plInstalled">
+            <option ${eng.plInstalled==='YES'?'selected':''}>YES</option>
+            <option ${eng.plInstalled==='NO'?'selected':''}>NO</option>
+          </select>
+        </div>
+        <div class="form-group"><label>PL Device Model</label><input name="plDevice" value="${eng.plDevice}" /></div>
+      </div>
+      <div class="form-group"><label>PL Subscription</label><input name="plSubscription" value="${eng.plSubscription}" /></div>
+
+      <div class="form-row-2">
+        <div class="form-group"><label>Site Contact Name</label><input name="contactName" value="${eng.contactName||''}" /></div>
+        <div class="form-group"><label>Contact Phone</label><input name="contactPhone" value="${eng.contactPhone||''}" /></div>
+      </div>
+      <div class="form-group"><label>Contact Email</label><input name="contactEmail" value="${eng.contactEmail||''}" /></div>
+
+      <div class="form-row-2">
+        <div class="form-group"><label>1-Yr Purchase (₹)</label><input type="number" name="purchase1Yr" value="${eng.purchase1Yr||0}" /></div>
+        <div class="form-group"><label>Invoices Count</label><input type="number" name="invoicesCount" value="${eng.invoicesCount||0}" /></div>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group"><label>TDS Pending (₹)</label><input type="number" name="tdsPending" value="${eng.tdsPending||0}" /></div>
+        <div class="form-group"><label>Outstanding (₹)</label><input type="number" name="outstandingAmt" value="${eng.outstandingAmt||0}" /></div>
+      </div>
+      <div class="form-group"><label>Short Payment (₹)</label><input type="number" name="shortPaymentAmt" value="${eng.shortPaymentAmt||0}" /></div>
+      <div class="form-group"><label>Field Remarks</label><textarea rows="2" name="remarks">${eng.remarks||''}</textarea></div>
+
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <button type="submit" class="btn btn-cat" style="flex:1;padding:11px;">💾 SAVE &amp; SYNC TO CLOUD</button>
+        <button type="button" class="btn btn-dark" onclick="toggleEdit(false)">Cancel</button>
+      </div>
+    </form>
+  `;
+}
+
+function renderDetail(eng) {
+  if (isEditing) return renderEditForm(eng, false);
+
+  let panelHtml = '';
+  if (detailTab === 'amc') {
+    panelHtml = `
+      <div class="kv-row"><span class="kv-k">AMC Status</span><span class="kv-v"><span class="badge ${statusBadgeClass(eng.amcStatus)}">${eng.amcStatus}</span></span></div>
+      <div class="kv-row"><span class="kv-k">Contract Period</span><span class="kv-v">${eng.contractStart || '-'} → ${eng.contractEnd || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Days to Expiry</span><span class="kv-v">${eng.daysToExpiry} days</span></div>
+      <div class="kv-row"><span class="kv-k">Visits Progress</span><span class="kv-v" style="color:var(--cat)">${eng.visitsDone} / ${eng.visitsAgreed} Visits</span></div>
+      <div class="kv-row"><span class="kv-k">Last Visit Date</span><span class="kv-v">${eng.lastVisitDate || 'Not Logged'}</span></div>
+      <div class="kv-row"><span class="kv-k">Next Visit Due</span><span class="kv-v">${eng.nextVisitDue || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Warranty End Date</span><span class="kv-v">${eng.warrantyEnd || 'Not Updated'}</span></div>
+    `;
+  } else if (detailTab === 'pm') {
+    panelHtml = `
+      <div class="kv-row"><span class="kv-k">Last PM / Visit</span><span class="kv-v">${eng.lastVisitDate || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Last Done Month</span><span class="kv-v">${eng.lastDoneMonth || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Coolant Last Changed</span><span class="kv-v">${eng.coolantLastChanged || 'Tap Edit to Log'}</span></div>
+      <div class="kv-row"><span class="kv-k">Coolant Next Due</span><span class="kv-v">${eng.coolantNextDue || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Field Remarks</span><span class="kv-v">${eng.remarks || 'None'}</span></div>
+    `;
+  } else if (detailTab === 'tech') {
+    panelHtml = `
+      <div class="kv-row"><span class="kv-k">TA1 Inspection</span><span class="kv-v" style="color:${eng.ta1Status==='Done'?'var(--green)':'var(--amber)'}">${eng.ta1Status}</span></div>
+      <div class="kv-row"><span class="kv-k">TA1 Last / Next</span><span class="kv-v">${eng.ta1LastDone || '-'} → ${eng.ta1NextDue || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">S•O•S Oil Sample</span><span class="kv-v" style="color:${eng.sosStatus==='Done'?'var(--green)':'var(--amber)'}">${eng.sosStatus}</span></div>
+      <div class="kv-row"><span class="kv-k">S•O•S Last / Next</span><span class="kv-v">${eng.sosLastDone || '-'} → ${eng.sosNextDue || '-'}</span></div>
+      <div class="kv-row"><span class="kv-k">Product Link (PL)</span><span class="kv-v">${eng.plInstalled} (${eng.plDevice})</span></div>
+      <div class="kv-row"><span class="kv-k">PL Subscription</span><span class="kv-v">${eng.plSubscription || 'None'}</span></div>
+    `;
+  } else if (detailTab === 'comm') {
+    panelHtml = `
+      <div class="kv-row"><span class="kv-k">Contact Person</span><span class="kv-v">${eng.contactName || 'Not Set'}</span></div>
+      <div class="kv-row"><span class="kv-k">Phone / Email</span><span class="kv-v">${eng.contactPhone || '-'} ${eng.contactEmail ? '• ' + eng.contactEmail : ''}</span></div>
+      <div class="kv-row"><span class="kv-k">1-Yr Material Purchase</span><span class="kv-v">₹${Number(eng.purchase1Yr||0).toLocaleString('en-IN')} (${eng.invoicesCount||0} Inv)</span></div>
+      <div class="kv-row"><span class="kv-k">TDS Pending</span><span class="kv-v">₹${Number(eng.tdsPending||0).toLocaleString('en-IN')}</span></div>
+      <div class="kv-row"><span class="kv-k">Outstanding Amount</span><span class="kv-v" style="color:${eng.outstandingAmt>0?'var(--red)':'var(--green)'}">₹${Number(eng.outstandingAmt||0).toLocaleString('en-IN')}</span></div>
+      <div class="kv-row"><span class="kv-k">Short Payment</span><span class="kv-v">₹${Number(eng.shortPaymentAmt||0).toLocaleString('en-IN')}</span></div>
+    `;
+  }
+
+  return `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:10px;">
+      <button class="btn btn-dark" onclick="closeEngine()">← Fleet</button>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-dark" onclick="exportExcel('${eng.srNo}')">⬇ .XLSX</button>
+        <button class="btn btn-cat" onclick="toggleEdit(true)">✎ EDIT DATA</button>
+      </div>
+    </div>
+
+    <div class="detail-header">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+        <div>
+          <div class="cust-name" style="font-size:16px;">${eng.customer}</div>
+          <div class="eng-meta">Model <strong>${eng.model}</strong> • Sr: <strong>${eng.srNo}</strong> • SAP: ${eng.sapCode}</div>
+          <div class="eng-meta">CSE: ${empName(eng.empId)} • ${eng.assetName}</div>
+        </div>
+        <span class="badge ${statusBadgeClass(eng.amcStatus)}">${eng.amcStatus}</span>
+      </div>
+      <div class="quick-actions">
+        <button class="btn btn-green" onclick="quickAction('${eng.srNo}','visit')">+1 AMC Visit</button>
+        <button class="btn btn-blue" onclick="quickAction('${eng.srNo}','ta1')">✓ TA1 Today</button>
+        <button class="btn btn-blue" onclick="quickAction('${eng.srNo}','sos')">✓ SOS Today</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn ${detailTab==='amc'?'active':''}" onclick="setDetailTab('amc')">AMC &amp; Warr</button>
+      <button class="tab-btn ${detailTab==='pm'?'active':''}" onclick="setDetailTab('pm')">PM &amp; Cool</button>
+      <button class="tab-btn ${detailTab==='tech'?'active':''}" onclick="setDetailTab('tech')">PL/TA1/SOS</button>
+      <button class="tab-btn ${detailTab==='comm'?'active':''}" onclick="setDetailTab('comm')">Dues &amp; Info</button>
+    </div>
+
+    <div class="panel">${panelHtml}</div>
+  `;
+}
+
+function renderFleet() {
+  const list = getFilteredEngines();
+  const base = selectedUser === 'ALL' ? engines : engines.filter(e => String(e.empId) === String(selectedUser));
+  const activeCount = base.filter(e => e.amcStatus === 'ACTIVE').length;
+  const expSoonCount = base.filter(e => e.amcStatus === 'EXPIRING SOON').length;
+  const custCount = new Set(base.map(e => e.customer)).size;
+
+  const chips = [
+    ['ALL', `All (${base.length})`],
+    ['ACTIVE', `Active (${activeCount})`],
+    ['EXPIRING', `Expiring (${expSoonCount})`],
+    ['EXPIRED', `Expired (${base.filter(e=>e.amcStatus==='EXPIRED').length})`],
+    ['TA1_PENDING', `TA1 Due (${base.filter(e=>e.ta1Status==='Pending').length})`],
+    ['SOS_PENDING', `SOS Due (${base.filter(e=>e.sosStatus==='Pending').length})`],
+    ['PL_YES', `PL Active (${base.filter(e=>e.plInstalled==='YES').length})`]
+  ];
+
+  return `
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-val">${base.length}</div><div class="kpi-lbl">Engines</div></div>
+      <div class="kpi"><div class="kpi-val">${custCount}</div><div class="kpi-lbl">Customers</div></div>
+      <div class="kpi"><div class="kpi-val green">${activeCount}</div><div class="kpi-lbl">AMC Active</div></div>
+      <div class="kpi"><div class="kpi-val amber">${expSoonCount}</div><div class="kpi-lbl">Expiring</div></div>
+    </div>
+
+    <input class="search-box" placeholder="Search customer, serial no, model, SAP, PL..." value="${searchQuery}" oninput="onSearch(this.value)" />
+
+    <div class="chips">
+      ${chips.map(([k, lbl]) => `<button class="chip ${statusFilter===k?'active':''}" onclick="setFilter('${k}')">${lbl}</button>`).join('')}
+    </div>
+
+    ${list.length === 0 ? `<div class="panel" style="text-align:center;color:var(--muted);">No engines match this filter.</div>` :
+      list.map(e => `
+        <div class="eng-card ${e.amcStatus==='EXPIRED'?'expired':(e.amcStatus==='EXPIRING SOON'?'expiring':'')}" onclick="openEngine('${e.srNo}')">
+          <div class="eng-top">
+            <div>
+              <div class="cust-name">${e.customer}</div>
+              <div class="eng-meta"><strong>${e.model}</strong> • Sr: <strong>${e.srNo}</strong> • SAP ${e.sapCode}</div>
+            </div>
+            <span class="badge ${statusBadgeClass(e.amcStatus)}">${e.amcStatus}</span>
+          </div>
+          <div class="eng-tags">
+            <span class="tag">CSE: <b>${empName(e.empId).split(' ')[0]}</b></span>
+            <span class="tag">Visits: <b>${e.visitsDone}/${e.visitsAgreed}</b></span>
+            <span class="tag ${e.ta1Status==='Done'?'ok':'warn'}">TA1: <b>${e.ta1Status}</b></span>
+            <span class="tag ${e.sosStatus==='Done'?'ok':'warn'}">SOS: <b>${e.sosStatus}</b></span>
+            <span class="tag ${e.plInstalled==='YES'?'ok':''}">PL: <b>${e.plInstalled==='YES'?e.plDevice:'NO'}</b></span>
+          </div>
+        </div>
+      `).join('')
+    }
+  `;
+}
+
+function renderCustomers() {
+  const base = selectedUser === 'ALL' ? engines : engines.filter(e => String(e.empId) === String(selectedUser));
+  const map = {};
+  base.forEach(e => {
+    if (!map[e.customer]) map[e.customer] = [];
+    map[e.customer].push(e);
+  });
+  const names = Object.keys(map).sort();
+  return `
+    <div class="panel" style="margin-bottom:10px;">
+      <strong style="color:var(--cat);">CGL Zone Customers (${names.length})</strong>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Tap any engine serial below to open full A-to-Z record.</div>
+    </div>
+    ${names.map(c => `
+      <div class="panel" style="margin-bottom:9px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:14px;">${c}</strong>
+          <span class="badge b-active">${map[c].length} DG</span>
+        </div>
+        <div style="font-size:11px;color:var(--muted);margin:3px 0 8px;">SAP: ${map[c][0].sapCode} • CSE: ${empName(map[c][0].empId)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${map[c].map(item => `<button class="btn btn-dark" onclick="openEngine('${item.srNo}')">${item.model} (${item.srNo})</button>`).join('')}
+        </div>
+      </div>
+    `).join('')}
+  `;
+}
+
+function renderLogs() {
+  return `
+    <div class="panel" style="margin-bottom:10px;">
+      <strong style="color:var(--cat);">Live Team Cloud Activity</strong>
+      <div style="font-size:12px;color:var(--muted);margin-top:3px;">Every edit by Tamil Selvan, Rokesh, or Damodharan syncs automatically across all devices.</div>
+    </div>
+    ${syncLogs.length === 0 ? `<div class="panel" style="color:var(--muted);">No recent edits yet. Edit any engine to see real-time sync logs here.</div>` :
+      syncLogs.map(l => `
+        <div class="log-item">
+          <div style="display:flex;justify-content:space-between;">
+            <strong style="color:var(--cat);">${l.srNo}</strong>
+            <span style="color:var(--muted);font-size:11px;">${new Date(l.ts).toLocaleString()}</span>
+          </div>
+          <div style="margin-top:3px;">${l.action}</div>
+          <div style="color:var(--muted);font-size:11px;margin-top:2px;">By: ${l.user}</div>
+        </div>
+      `).join('')
+    }
+  `;
+}
+
+function renderExcelCenter() {
+  return `
+    <div class="panel">
+      <strong style="color:var(--cat);font-size:15px;">Styled Excel (.XLSX) Report Generator</strong>
+      <p style="font-size:13px;color:var(--muted);line-height:1.45;">
+        Exports your live cloud database into a formatted multi-sheet Excel workbook with <b>DASHBOARD</b> (live <code>COUNTIF</code> &amp; <code>SUM</code> formulas), <b>AMC_DATA</b>, <b>TA1_SOS_PL</b>, and <b>COMMERCIALS</b> tabs—matching your tracker styling.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:9px;margin-top:12px;">
+        <button class="btn btn-cat" style="padding:12px;" onclick="exportExcel('all')">⬇ Download Full Zone Workbook (All 118 Engines)</button>
+        <button class="btn btn-dark" style="padding:12px;" onclick="exportExcel('filtered')">⬇ Download Current Filtered View (${getFilteredEngines().length} Engines)</button>
+      </div>
+    </div>
+  `;
+}
+
+window.exportExcel = function(mode) {
+  if (typeof XLSX === 'undefined') {
+    showToast('Excel library loading, try again in 2s');
+    return;
+  }
+  let rows = engines;
+  let fname = 'CGL_ZONE_FLEET_MASTER.xlsx';
+  if (mode === 'filtered') {
+    rows = getFilteredEngines();
+    fname = `CGL_FLEET_${selectedUser}_FILTERED.xlsx`;
+  } else if (mode !== 'all') {
+    rows = engines.filter(e => e.srNo === mode);
+    fname = `CGL_ENGINE_${mode}.xlsx`;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const darkHdr = {
+    font: { bold: true, color: { rgb: "FFFFFF" }, sz: 11 },
+    fill: { fgColor: { rgb: "1F2937" } },
+    alignment: { horizontal: "center", vertical: "center" },
+    border: { top: {style:"thin"}, bottom: {style:"thin"}, left: {style:"thin"}, right: {style:"thin"} }
+  };
+  const catHdr = {
+    font: { bold: true, color: { rgb: "0B0C0E" }, sz: 12 },
+    fill: { fgColor: { rgb: "FFCD11" } },
+    alignment: { horizontal: "left", vertical: "center" }
+  };
+
+  // Sheet 1: DASHBOARD with live formulas
+  const dashAoA = [
+    ["CGL ZONE FLEET & AMC LIVE DASHBOARD", "", "", ""],
+    ["Generated On", new Date().toLocaleDateString(), "Active User", document.getElementById('userSelect').selectedOptions[0].text],
+    ["", "", "", ""],
+    ["METRIC", "COUNT / VALUE", "NOTES", ""],
+    ["Total Engines", { f: `COUNTA(AMC_DATA!A2:A${rows.length+1})` }, "Total tracked DG sets", ""],
+    ["AMC Active", { f: `COUNTIF(AMC_DATA!J2:J${rows.length+1},"ACTIVE")` }, "Valid AMC contracts", ""],
+    ["AMC Expiring Soon", { f: `COUNTIF(AMC_DATA!J2:J${rows.length+1},"EXPIRING SOON")` }, "Renewal follow-up required", ""],
+    ["AMC Expired", { f: `COUNTIF(AMC_DATA!J2:J${rows.length+1},"EXPIRED")` }, "Out of AMC coverage", ""],
+    ["TA1 Completed", { f: `COUNTIF(TA1_SOS_PL!F2:F${rows.length+1},"Done")` }, "Current year TA1 done", ""],
+    ["TA1 Pending", { f: `COUNTIF(TA1_SOS_PL!F2:F${rows.length+1},"Pending")` }, "Action required", ""],
+    ["S•O•S Completed", { f: `COUNTIF(TA1_SOS_PL!I2:I${rows.length+1},"Done")` }, "Oil sample analyzed", ""],
+    ["Product Link (PL) Active", { f: `COUNTIF(TA1_SOS_PL!L2:L${rows.length+1},"YES")` }, "Connected telematics assets", ""],
+    ["Total 1-Yr Material Purchase (₹)", { f: `SUM(COMMERCIALS!G2:G${rows.length+1})` }, "Spare parts & consumables", ""],
+    ["Total Outstanding Dues (₹)", { f: `SUM(COMMERCIALS!J2:J${rows.length+1})` }, "Pending customer receivables", ""]
+  ];
+  const wsDash = XLSX.utils.aoa_to_sheet(dashAoA);
+  wsDash["!cols"] = [{ wch: 32 }, { wch: 18 }, { wch: 30 }, { wch: 24 }];
+  wsDash["A1"].s = catHdr; wsDash["B1"].s = catHdr; wsDash["C1"].s = catHdr; wsDash["D1"].s = catHdr;
+  ["A4","B4","C4"].forEach(c => { if (wsDash[c]) wsDash[c].s = darkHdr; });
+  XLSX.utils.book_append_sheet(wb, wsDash, "DASHBOARD");
+
+  // Sheet 2: AMC_DATA
+  const amcHeaders = ["SAP CODE","CUSTOMER NAME","MODEL","ENG.SR.NO","EMP ID","VISITS AGREED","CONTRACT START","CONTRACT END","LAST VISIT DATE","AMC STATUS","DAYS TO EXPIRY","VISITS DONE","NEXT VISIT DUE","COOLANT LAST","COOLANT NEXT","WARRANTY END"];
+  const amcBody = rows.map(e => [
+    e.sapCode, e.customer, e.model, e.srNo, e.empId, e.visitsAgreed,
+    e.contractStart, e.contractEnd, e.lastVisitDate, e.amcStatus,
+    e.daysToExpiry, e.visitsDone, e.nextVisitDue, e.coolantLastChanged||'', e.coolantNextDue||'', e.warrantyEnd||''
+  ]);
+  const wsAmc = XLSX.utils.aoa_to_sheet([amcHeaders, ...amcBody]);
+  wsAmc["!cols"] = amcHeaders.map(() => ({ wch: 18 }));
+  wsAmc["!cols"][1] = { wch: 34 };
+  amcHeaders.forEach((_, idx) => {
+    const cell = XLSX.utils.encode_cell({ r: 0, c: idx });
+    if (wsAmc[cell]) wsAmc[cell].s = darkHdr;
+  });
+  rows.forEach((e, rIdx) => {
+    const cell = XLSX.utils.encode_cell({ r: rIdx + 1, c: 9 });
+    if (wsAmc[cell]) {
+      const rgb = e.amcStatus === 'ACTIVE' ? 'DCFCE7' : (e.amcStatus === 'EXPIRING SOON' ? 'FEF3C7' : 'FEE2E2');
+      wsAmc[cell].s = { fill: { fgColor: { rgb } }, font: { bold: true } };
+    }
+  });
+  XLSX.utils.book_append_sheet(wb, wsAmc, "AMC_DATA");
+
+  // Sheet 3: TA1_SOS_PL
+  const techHeaders = ["SAP CODE","CUSTOMER NAME","MODEL","ENGINE SR.NO","CSE EMP ID","TA1 STATUS","TA1 LAST DONE","TA1 NEXT DUE","SOS STATUS","SOS LAST DONE","SOS NEXT DUE","PL INSTALLED","PL DEVICE","SUBSCRIPTION","REMARKS"];
+  const techBody = rows.map(e => [
+    e.sapCode, e.customer, e.model, e.srNo, e.empId,
+    e.ta1Status, e.ta1LastDone, e.ta1NextDue,
+    e.sosStatus, e.sosLastDone, e.sosNextDue,
+    e.plInstalled, e.plDevice, e.plSubscription, e.remarks||''
+  ]);
+  const wsTech = XLSX.utils.aoa_to_sheet([techHeaders, ...techBody]);
+  wsTech["!cols"] = techHeaders.map(() => ({ wch: 18 }));
+  wsTech["!cols"][1] = { wch: 34 };
+  techHeaders.forEach((_, idx) => {
+    const cell = XLSX.utils.encode_cell({ r: 0, c: idx });
+    if (wsTech[cell]) wsTech[cell].s = darkHdr;
+  });
+  XLSX.utils.book_append_sheet(wb, wsTech, "TA1_SOS_PL");
+
+  // Sheet 4: COMMERCIALS
+  const commHeaders = ["SAP CODE","CUSTOMER NAME","ENGINE SR.NO","CONTACT NAME","PHONE","EMAIL","1-YR PURCHASE (INR)","INVOICES COUNT","TDS PENDING (INR)","OUTSTANDING (INR)","SHORT PAYMENT (INR)"];
+  const commBody = rows.map(e => [
+    e.sapCode, e.customer, e.srNo, e.contactName||'', e.contactPhone||'', e.contactEmail||'',
+    Number(e.purchase1Yr||0), Number(e.invoicesCount||0), Number(e.tdsPending||0), Number(e.outstandingAmt||0), Number(e.shortPaymentAmt||0)
+  ]);
+  const wsComm = XLSX.utils.aoa_to_sheet([commHeaders, ...commBody]);
+  wsComm["!cols"] = commHeaders.map(() => ({ wch: 20 }));
+  wsComm["!cols"][1] = { wch: 34 };
+  commHeaders.forEach((_, idx) => {
+    const cell = XLSX.utils.encode_cell({ r: 0, c: idx });
+    if (wsComm[cell]) wsComm[cell].s = darkHdr;
+  });
+  XLSX.utils.book_append_sheet(wb, wsComm, "COMMERCIALS");
+
+  XLSX.writeFile(wb, fname);
+  showToast('Downloaded ' + fname);
+};
+
+function render() {
+  const root = document.getElementById('appBody');
+  if (selectedSrNo === '__NEW__') {
+    root.innerHTML = renderEditForm({
+      srNo: '', sapCode: '', customer: '', model: '', empId: selectedUser === 'ALL' ? '8154' : selectedUser,
+      assetName: 'DG SET', visitsAgreed: '6', contractStart: '', contractEnd: '', amcStatus: 'ACTIVE',
+      daysToExpiry: 365, lastVisitDate: '', visitsDone: 0, lastDoneMonth: '', nextVisitDue: '',
+      ta1Status: 'Pending', ta1LastDone: '', ta1NextDue: '', sosStatus: 'Pending', sosLastDone: '', sosNextDue: '',
+      plInstalled: 'NO', plDevice: 'NOT FIXED', plSubscription: 'None', remarks: ''
+    }, true);
+    return;
+  }
+  if (selectedSrNo) {
+    const eng = engines.find(e => e.srNo === selectedSrNo);
+    if (eng) {
+      root.innerHTML = renderDetail(eng);
+      return;
+    }
+  }
+  if (currentView === 'fleet') root.innerHTML = renderFleet();
+  else if (currentView === 'customers') root.innerHTML = renderCustomers();
+  else if (currentView === 'logs') root.innerHTML = renderLogs();
+  else if (currentView === 'excel') root.innerHTML = renderExcelCenter();
+}
+
+render();
+initFirebase();
+</script>
+</body>
+</html>
